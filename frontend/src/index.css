@@ -1,0 +1,310 @@
+/* ── Reset ── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── Fonts & Base ── */
+body {
+  background: #0B0E14;
+  color: #E5E7EB;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Sora', 'Inter', sans-serif;
+  line-height: 1.25;
+}
+
+/* ── Glass card ── */
+.glass-card {
+  background: rgba(18, 22, 31, 0.75);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* ── App layout ── */
+.app-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* ── Header ── */
+.header {
+  text-align: center;
+  padding: 2rem 0 1rem;
+}
+.header h1 {
+  font-size: 2.8rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #A78BFA 0%, #8B5CF6 50%, #6D28D9 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: -0.5px;
+  margin-bottom: 0.4rem;
+}
+.header p {
+  color: #9CA3AF;
+  font-size: 1.1rem;
+  font-weight: 400;
+}
+
+/* ── Two-column layout ── */
+.two-col {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+.left-col, .right-col {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Error banner ── */
+.error-banner {
+  background: rgba(220, 38, 38, 0.12);
+  color: #FCA5A5;
+  padding: 14px 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  font-size: 0.9rem;
+}
+
+/* ── KaTeX formula block ── */
+.katex-block {
+  background: rgba(139, 92, 246, 0.07);
+  border: 1px solid rgba(139, 92, 246, 0.22);
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin: 12px 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
+/* ── Form controls ── */
+label {
+  display: block;
+  font-size: 0.85rem;
+  color: #9CA3AF;
+  margin-bottom: 6px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+select,
+input[type='number'],
+input[type='text'] {
+  width: 100%;
+  padding: 10px 14px;
+  background: rgba(11, 14, 20, 0.8);
+  color: #E5E7EB;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  outline: none;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.95rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  margin-bottom: 1rem;
+}
+select:focus,
+input[type='number']:focus,
+input[type='text']:focus {
+  border-color: #8B5CF6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18);
+}
+
+/* ── Custom range slider ── */
+input[type='range'] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+  margin: 10px 0 1rem;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #8B5CF6;
+  cursor: pointer;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.25);
+  transition: box-shadow 0.2s ease;
+}
+input[type='range']::-webkit-slider-thumb:hover,
+input[type='range']:active::-webkit-slider-thumb {
+  box-shadow: 0 0 0 6px rgba(139, 92, 246, 0.35);
+}
+input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #8B5CF6;
+  cursor: pointer;
+  border: none;
+}
+
+/* ── Checkbox ── */
+input[type='checkbox'] {
+  accent-color: #8B5CF6;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+/* ── Buttons ── */
+button {
+  background: #7C3AED;
+  color: #fff;
+  border: none;
+  padding: 10px 22px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  font-family: 'Inter', sans-serif;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+  letter-spacing: 0.02em;
+}
+button:hover:not(:disabled) {
+  background: #6D28D9;
+  box-shadow: 0 0 16px rgba(109, 40, 217, 0.45);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ── Collapsible section ── */
+.collapsible-header {
+  width: 100%;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+  border: none;
+  border-radius: 8px;
+  padding: 14px 18px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #E5E7EB;
+  font-family: 'Sora', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: background 0.2s ease;
+  margin-bottom: 2px;
+}
+.collapsible-header:hover {
+  background: rgba(139, 92, 246, 0.1);
+}
+.collapsible-body {
+  padding: 16px 4px 8px;
+}
+
+/* ── Stats list ── */
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.9rem;
+}
+.stat-label { color: #9CA3AF; }
+.stat-value { color: #E5E7EB; font-weight: 600; }
+.stat-accent { color: #8B5CF6; font-weight: 700; }
+
+/* ── Packing progress bar ── */
+.bar-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  margin-top: 6px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #14B8A6, #8B5CF6);
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+
+/* ── Reference tables ── */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  margin-top: 12px;
+}
+th {
+  padding: 10px 12px;
+  text-align: left;
+  color: #8B5CF6;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(139, 92, 246, 0.25);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+td {
+  padding: 9px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: #D1D5DB;
+  vertical-align: top;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+/* ── Material cards (Real World) ── */
+.material-card {
+  background: rgba(139, 92, 246, 0.08);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 10px;
+  padding: 16px 20px;
+  flex: 1;
+  min-width: 130px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.material-card:hover {
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(139, 92, 246, 0.38);
+}
+
+/* ── Loading dots ── */
+.loading-text {
+  color: #9CA3AF;
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+/* ── Scrollbar (webkit) ── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+::-webkit-scrollbar-thumb { background: rgba(139,92,246,0.4); border-radius: 3px; }
