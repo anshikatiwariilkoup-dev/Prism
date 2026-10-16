@@ -1,40 +1,55 @@
-# Prism — Crystal Lattice Simulator
+# Prism — Interactive STEM Simulation Platform
 
-A locally-runnable interactive simulation platform for visualizing solid state chemistry concepts. This flagship module features a 3D crystal lattice visualizer (Simple Cubic, BCC, FCC), a full guided lesson, density calculator, and defect/band-gap reference panels.
+[![GitHub Repository](https://img.shields.io/badge/GitHub-nitinpandey--dev%2FPrism-8B5CF6?logo=github&style=flat-square)](https://github.com/nitinpandey-dev/Prism)
+
+> **Official Repository:** [https://github.com/nitinpandey-dev/Prism](https://github.com/nitinpandey-dev/Prism)
+
+Prism is a student-focused, interactive STEM simulation platform designed to turn hard-to-picture mathematical, physical, and chemical concepts into intuitive, interactive 3D visualizations with real-time computation.
 
 ---
 
-## Architecture
+## 🔬 Core Learning Modules
+
+### 1. ⬡ Solid State Chemistry (Flagship Module)
+- **Interactive 3D Unit Cell Viewer**: Renders Simple Cubic (SC), Body-Centred Cubic (BCC), and Face-Centred Cubic (FCC) lattices with smooth OrbitControls and lighting.
+- **Void Visualizer**: Highlights Octahedral and Tetrahedral interstitial voids inside FCC structures.
+- **Atomic Packing Factor (APF)**: Exact SymPy-derived formulas rendered in KaTeX.
+- **Density Calculator**: Substitutes student inputs into $d = \frac{Z \times M}{a^3 \times N_A}$ with complete step-by-step worked LaTeX.
+- **Guided Lesson & Defects**: Schottky and Frenkel defect diagrams, band theory, semiconductor doping, and magnetic properties.
+
+### 2. ⛸ Friction & Motion (Skate Lab)
+- **11-Screen Guided Sequence**: An inquiry-driven learning flow for mechanics (Discovery → Hypothesis → Experimentation → Results → Mathematical Derivation → Emergency Stop Challenge → Rewards).
+- **Physical Parameter Testing**: Compare Ice ($\mu = 0.03$), Wood ($\mu = 0.20$), Concrete ($\mu = 0.50$), and Rubber ($\mu = 0.80$).
+- **Mass-Cancellation Principle**: Visualizes why deceleration $a = \mu g$ and stopping distance $d = \frac{v_0^2}{2\mu g}$ are independent of skater mass.
+- **Challenge Mode**: Interactive target challenge to safely stop Alex before the barrier with adaptive hints.
+- **Local Persistence**: Progress and achievement badges are stored in local storage (`prism_skatelab_v1`).
+
+---
+
+## 🏛 Architecture
 
 ```
 Browser (Student)
-   → React Frontend  (Three.js · Plotly · KaTeX)   — port 5173
+   → React Frontend  (Three.js · Plotly · KaTeX)   — port 5173 (Vite)
    → FastAPI Backend (REST API + Pydantic validation)  — port 8000
-   → Python Engine   (NumPy · SciPy · SymPy)       — app/engine/lattice.py
+   → Python Engine   (NumPy · SciPy · SymPy)       — app/engine/
 ```
 
-> **Design principle:** FastAPI's *only* job is to validate requests (Pydantic) and call the Python Engine. All math lives exclusively in `app/engine/lattice.py`.
+> **Design Principle:** FastAPI validates requests via Pydantic and delegates all computation to the Python Engine. Computation logic is strictly encapsulated in `app/engine/lattice.py` and `app/engine/friction.py`.
 
 ---
 
-## Prerequisites
+## 🚀 Running Locally
 
-| Tool | Minimum version | Install |
-|------|----------------|---------|
-| Python | 3.11+ | [python.org](https://python.org) |
-| Node.js | 18+ | [nodejs.org](https://nodejs.org) |
-| npm | 9+ | bundled with Node |
+### Prerequisites
+- Python 3.11+
+- Node.js 18+ & npm
 
----
-
-## Quick Start (Two Terminals)
-
-### Terminal 1 — Backend
-
+### Terminal 1 — Backend (FastAPI + Python Engine)
 ```bash
 cd prism/backend
 
-# Create and activate a virtual environment
+# Create virtual environment
 python -m venv .venv
 
 # Windows PowerShell
@@ -46,159 +61,60 @@ python -m venv .venv
 # Install dependencies
 pip install -r requirements.txt
 
-# Start the API server
+# Start API server
 uvicorn app.main:app --reload --port 8000
 ```
+- API Base: [http://localhost:8000](http://localhost:8000)
+- Swagger Docs: [http://localhost:8000/docs](http://localhost:8000/docs)
 
-The API will be available at **http://localhost:8000**  
-Interactive docs: **http://localhost:8000/docs**
-
----
-
-### Terminal 2 — Frontend
-
+### Terminal 2 — Frontend (React 18 + Vite)
 ```bash
 cd prism/frontend
 
-# Install npm packages (first time only — takes ~30 seconds)
+# Install dependencies
 npm install
 
-# Start the dev server
+# Start Vite dev server
 npm run dev
 ```
-
-Open **http://localhost:5173** in your browser.
+- Web Application: [http://localhost:5173](http://localhost:5173)
 
 ---
 
-## Running Tests
+## 🧪 Test Suite
 
-With the virtual environment activated:
-
+Run all unit, integration, and physics validation tests:
 ```bash
 cd prism/backend
 pytest tests/ -v
 ```
-
-The test suite covers:
-- `atoms_per_cell` — SC=1, BCC=2, FCC=4
-- `coordination_number` — SC=6, BCC=8, FCC=12
-- `packing_efficiency_percent` — within 0.1% of theoretical values
-- `nearest_neighbor_distance` — within 0.1% of SC=1.0, BCC=√3/2, FCC=1/√2
-- `generate_lattice` — unique atom counts for 2×2×2 supercells
-- `calculate_density` — returns positive float for Iron (Fe, BCC)
-- API integration tests for both endpoints via `TestClient`
+All 14 unit and integration tests verify:
+- Solid State lattice coordinates, nearest-neighbor distance (NND), APF %, and density formulas.
+- Friction mechanics: stopping time, stopping distance, velocity time-series, and kinetic energy conservation.
 
 ---
 
-## API Contract
+## 📡 REST API Endpoints
 
-### `POST /api/simulations/solid-state/`
-
-**Request**
+### Solid State Simulation
+`POST /api/simulations/solid-state/`
 ```json
-{ "lattice": "SC" | "BCC" | "FCC", "scale": 1.0 }
+{ "lattice": "FCC", "scale": 1.0 }
 ```
 
-**Response**
+### Density Calculation
+`POST /api/simulations/solid-state/density`
 ```json
-{
-  "atoms": [[x, y, z], ...],
-  "atoms_per_cell": 4,
-  "coordination_number": 12,
-  "packing_efficiency_percent": 74.05,
-  "nearest_neighbor_distance": 0.707107,
-  "packing_factor_formula_latex": "\\text{APF} = \\frac{\\sqrt{2} \\pi}{6}"
-}
+{ "lattice": "FCC", "edge_length_pm": 361.0, "molar_mass_g_per_mol": 63.55 }
 ```
 
----
-
-### `POST /api/simulations/solid-state/density`
-
-**Request**
+### Friction Simulation
+`POST /api/simulations/friction/`
 ```json
-{
-  "lattice": "FCC",
-  "edge_length_pm": 361.0,
-  "molar_mass_g_per_mol": 63.55
-}
-```
-
-**Response**
-```json
-{
-  "density_g_per_cm3": 8.9123,
-  "formula_latex": "d = \\frac{Z \\times M}{a^3 \\times N_A} = \\frac{4 \\times 63.55}{(361.0 \\times 10^{-10}\\,\\text{cm})^3 \\times 6.022 \\times 10^{23}} = 8.9123\\,\\text{g/cm}^3"
-}
+{ "surface": "ice", "mass_kg": 60.0, "initial_velocity_ms": 5.0 }
 ```
 
 ---
 
-## Folder Structure
-
-```
-prism/
-├── backend/
-│   ├── app/
-│   │   ├── main.py                  # FastAPI app + CORS
-│   │   ├── models.py                # Pydantic schemas
-│   │   ├── routers/
-│   │   │   └── solid_state.py       # REST endpoints (no math here)
-│   │   └── engine/
-│   │       └── lattice.py           # ALL computation (NumPy/SciPy/SymPy)
-│   ├── requirements.txt
-│   └── tests/
-│       └── test_lattice.py          # Unit + integration tests
-└── frontend/
-    ├── index.html
-    ├── package.json
-    ├── vite.config.js
-    └── src/
-        ├── App.jsx                  # Shared state, layout
-        ├── api.js                   # Fetch wrappers
-        ├── index.css                # Global dark theme styles
-        ├── utils/
-        │   └── katex.js             # KaTeX render helper
-        └── components/
-            ├── LatticeViewer.jsx    # Three.js 3D scene (react-three-fiber)
-            ├── ParameterPanel.jsx   # Lattice selector, scale slider, stats
-            ├── RealWorldPanel.jsx   # Real material examples per lattice
-            ├── GuidedLesson.jsx     # Full lesson with collapsible sections
-            ├── DensityCalculator.jsx # Interactive density form + KaTeX result
-            ├── DefectsPanel.jsx     # Schottky/Frenkel/non-stoich SVGs
-            ├── ElectricalMagneticPanel.jsx # Band theory SVG + mag. table
-            └── PackingChart.jsx     # Plotly packing efficiency bar chart
-```
-
----
-
-## Features at a Glance
-
-| Feature | Details |
-|---------|---------|
-| **3D Viewer** | react-three-fiber Canvas, OrbitControls with damping, atom coloring by role (corner=purple, BCC body=amber, FCC face=light violet), unit cell wireframe |
-| **FCC Void Toggle** | Highlights octahedral (teal) and tetrahedral (teal, smaller) void positions |
-| **Live Stats** | Atoms/cell, coordination number, packing efficiency bar, NND — all from API |
-| **Density Calculator** | Student inputs molar mass + edge length → full worked LaTeX formula via KaTeX |
-| **Guided Lesson** | 10 collapsible sections: 4 interactive (live-tied to 3D state) + 6 reference |
-| **Defects Panel** | Schottky & Frenkel SVG diagrams + non-stoichiometric & impurity defect text |
-| **Band Theory** | SVG comparing conductor/semiconductor/insulator band gaps; n-type/p-type doping |
-| **Packing Chart** | Plotly bar chart: SC 52.4% / BCC 68.0% / FCC 74.0% |
-| **Dark Glassmorphism UI** | `#0B0E14` base, `#8B5CF6` accent, Sora + Inter fonts, `backdrop-filter: blur` |
-
----
-
-## Troubleshooting
-
-**`ModuleNotFoundError: No module named 'app'`**  
-Make sure you're running `uvicorn` from inside `prism/backend/` (not from `prism/`).
-
-**CORS error in the browser**  
-Ensure the backend is running on port 8000 and the frontend on port 5173. The CORS config in `main.py` explicitly allows `http://localhost:5173`.
-
-**`npm install` fails on `react-plotly.js`**  
-Run `npm install --legacy-peer-deps` — Plotly's peer dep declarations lag behind React 18.
-
-**3D scene is blank / atoms don't appear**  
-Check the browser console. If you see `Cannot read properties of undefined (reading '0')`, the backend may not be running — start it first, then refresh the frontend.
+## 🔗 Repository Reference
+- GitHub: [https://github.com/nitinpandey-dev/Prism](https://github.com/nitinpandey-dev/Prism)
