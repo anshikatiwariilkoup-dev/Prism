@@ -7,9 +7,11 @@ import GuidedLesson from './components/GuidedLesson';
 import PackingChart from './components/PackingChart';
 import ErrorBoundary from './components/ErrorBoundary';
 import SkateLabFlow from './modules/skatelab/SkateLabFlow';
+import FrictionModule from './modules/friction/FrictionModule';
 
 function App() {
   const [activeModule, setActiveModule] = useState('solid-state');
+  const [frictionView, setFrictionView] = useState('3d-game'); // '3d-game' | 'guided-lab'
   const [lattice, setLattice] = useState('FCC');
   const [scale, setScale] = useState(1.0);
   const [latticeData, setLatticeData] = useState(null);
@@ -157,9 +159,58 @@ function App() {
       )}
 
       {activeModule === 'friction' && (
-        <ErrorBoundary label="Skate Lab">
-          <SkateLabFlow onGoToSolidState={() => setActiveModule('solid-state')} />
-        </ErrorBoundary>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+          {/* Sub-view switcher */}
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '10px' }}>
+            <button
+              onClick={() => setFrictionView('3d-game')}
+              style={{
+                background: frictionView === '3d-game' ? 'linear-gradient(135deg, #10B981, #059669)' : 'rgba(255,255,255,0.06)',
+                border: `1px solid ${frictionView === '3d-game' ? '#10B981' : 'rgba(255,255,255,0.1)'}`,
+                color: '#fff',
+                padding: '8px 20px',
+                borderRadius: '20px',
+                fontWeight: 700,
+                fontSize: '0.88rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                boxShadow: frictionView === '3d-game' ? '0 0 16px rgba(16, 185, 129, 0.35)' : 'none',
+              }}
+            >
+              <span>🎮</span> 3D Skate Physics Game & Sandbox
+            </button>
+            <button
+              onClick={() => setFrictionView('guided-lab')}
+              style={{
+                background: frictionView === 'guided-lab' ? '#7C3AED' : 'rgba(255,255,255,0.06)',
+                border: `1px solid ${frictionView === 'guided-lab' ? '#8B5CF6' : 'rgba(255,255,255,0.1)'}`,
+                color: '#fff',
+                padding: '8px 20px',
+                borderRadius: '20px',
+                fontWeight: 700,
+                fontSize: '0.88rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <span>🎯</span> Step-by-Step Guided Missions (Ages 10-15)
+            </button>
+          </div>
+
+          {frictionView === '3d-game' ? (
+            <ErrorBoundary label="3D Skate Game">
+              <FrictionModule />
+            </ErrorBoundary>
+          ) : (
+            <ErrorBoundary label="Skate Lab Flow">
+              <SkateLabFlow onGoToSolidState={() => setActiveModule('solid-state')} />
+            </ErrorBoundary>
+          )}
+        </div>
       )}
     </div>
   );
