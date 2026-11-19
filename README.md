@@ -1,120 +1,114 @@
-# Prism — Interactive STEM Simulation Platform
+# 🧪 PRISM — Science Adventure
 
-[![GitHub Repository](https://img.shields.io/badge/GitHub-nitinpandey--dev%2FPrism-8B5CF6?logo=github&style=flat-square)](https://github.com/nitinpandey-dev/Prism)
+A fully playable 3D science education game for children aged 10–15.
 
-> **Official Repository:** [https://github.com/nitinpandey-dev/Prism](https://github.com/nitinpandey-dev/Prism)
+## 🎮 What is Science Adventure?
 
-Prism is a student-focused, interactive STEM simulation platform designed to turn hard-to-picture mathematical, physical, and chemical concepts into intuitive, interactive 3D visualizations with real-time computation.
+Science Adventure teaches real physics through gameplay — not lectures. Kids skate around a 3D skate park, discover how different surfaces feel, complete missions, and unlock scientific concepts naturally through play.
 
----
+**No quizzes. No definitions. Just play and discover.**
 
-## 🔬 Core Learning Modules
+## ✨ Features
 
-### 1. ⬡ Solid State Chemistry (Flagship Module)
-- **Interactive 3D Unit Cell Viewer**: Renders Simple Cubic (SC), Body-Centred Cubic (BCC), and Face-Centred Cubic (FCC) lattices with smooth OrbitControls and lighting.
-- **Void Visualizer**: Highlights Octahedral and Tetrahedral interstitial voids inside FCC structures.
-- **Atomic Packing Factor (APF)**: Exact SymPy-derived formulas rendered in KaTeX.
-- **Density Calculator**: Substitutes student inputs into $d = \frac{Z \times M}{a^3 \times N_A}$ with complete step-by-step worked LaTeX.
-- **Guided Lesson & Defects**: Schottky and Frenkel defect diagrams, band theory, semiconductor doping, and magnetic properties.
+### 🌍 Activity Worlds
+| World | Status | Science |
+|-------|--------|---------|
+| ⛸️ Skating Park | ✅ Fully Playable | Friction, Momentum, Gravity |
+| 🚲 Cycling | 🔒 Coming Soon | Forces, Energy |
+| ⚽ Football | 🔒 Coming Soon | Projectile Motion |
+| 🪁 Kite Flying | 🔒 Coming Soon | Lift, Drag, Air Pressure |
+| 🍳 Kitchen Science | 🔒 Coming Soon | Heat, Chemistry |
 
-### 2. ⛸ Friction & Motion (Skate Lab)
-- **11-Screen Guided Sequence**: An inquiry-driven learning flow for mechanics (Discovery → Hypothesis → Experimentation → Results → Mathematical Derivation → Emergency Stop Challenge → Rewards).
-- **Physical Parameter Testing**: Compare Ice ($\mu = 0.03$), Wood ($\mu = 0.20$), Concrete ($\mu = 0.50$), and Rubber ($\mu = 0.80$).
-- **Mass-Cancellation Principle**: Visualizes why deceleration $a = \mu g$ and stopping distance $d = \frac{v_0^2}{2\mu g}$ are independent of skater mass.
-- **Challenge Mode**: Interactive target challenge to safely stop Alex before the barrier with adaptive hints.
-- **Local Persistence**: Progress and achievement badges are stored in local storage (`prism_skatelab_v1`).
+### ⛸️ Skating Park (Fully Playable)
+- Real-time 3D environment with Three.js / React Three Fiber
+- Animated 3D skater character with leg/arm swing
+- Third-person follow camera
+- 4 surface types: **concrete, ice, grass, wood** with different friction
+- Ramps, slopes, obstacles, trees, lamps and benches
+- Realistic physics: friction, momentum, gravity, air resistance
+- Full collision detection with obstacles and boundaries
 
----
+### 🎯 5 Playable Missions
+1. 🧊 **The Slippery Surprise** — Cross the ice patch without falling
+2. ⚽ **Stop Before the Ball** — Brake precisely before the rolling ball
+3. 🛤️ **The Changing Track** — Navigate concrete → ice → grass
+4. ⛷️ **The Downhill Challenge** — Control speed on the slope
+5. 🗺️ **Design Your Safe Route** — Apply everything you've learned
 
-## 🏛 Architecture
+### 🔬 Discovery System
+After completing each mission, a friendly popup explains the science in simple language:
+> *"You noticed that your skates slipped more easily on ice. That's because ice provides less grip. Scientists call this interaction between surfaces **friction**."*
 
-```
-Browser (Student)
-   → React Frontend  (Three.js · Plotly · KaTeX)   — port 5173 (Vite)
-   → FastAPI Backend (REST API + Pydantic validation)  — port 8000
-   → Python Engine   (NumPy · SciPy · SymPy)       — app/engine/
-```
+### 🏆 Rewards
+- XP and levelling system
+- Star ratings (1–3 stars per mission)
+- 10 achievement badges
+- 5 science discovery cards
+- Coin system for future accessories
 
-> **Design Principle:** FastAPI validates requests via Pydantic and delegates all computation to the Python Engine. Computation logic is strictly encapsulated in `app/engine/lattice.py` and `app/engine/friction.py`.
+## 🕹️ Controls
 
----
+| Key | Action |
+|-----|--------|
+| W / ↑ | Skate forward |
+| S / ↓ | Brake |
+| A / ← | Steer left |
+| D / → | Steer right |
+| Space | Jump |
+| P | Pause |
+| R | Respawn |
 
-## 🚀 Running Locally
+**Mobile:** On-screen joystick + jump button
 
-### Prerequisites
-- Python 3.11+
-- Node.js 18+ & npm
+## 🚀 Running the App
 
-### Terminal 1 — Backend (FastAPI + Python Engine)
-```bash
-cd prism/backend
-
-# Create virtual environment
-python -m venv .venv
-
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-
-# macOS / Linux
-# source .venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Start API server
-uvicorn app.main:app --reload --port 8000
-```
-- API Base: [http://localhost:8000](http://localhost:8000)
-- Swagger Docs: [http://localhost:8000/docs](http://localhost:8000/docs)
-
-### Terminal 2 — Frontend (React 18 + Vite)
 ```bash
 cd prism/frontend
-
-# Install dependencies
 npm install
-
-# Start Vite dev server
 npm run dev
 ```
-- Web Application: [http://localhost:5173](http://localhost:5173)
 
----
+Then open **http://localhost:5173** in your browser.
 
-## 🧪 Test Suite
+## 🏗️ Build for Production
 
-Run all unit, integration, and physics validation tests:
 ```bash
-cd prism/backend
-pytest tests/ -v
+cd prism/frontend
+npm run build
 ```
-All 14 unit and integration tests verify:
-- Solid State lattice coordinates, nearest-neighbor distance (NND), APF %, and density formulas.
-- Friction mechanics: stopping time, stopping distance, velocity time-series, and kinetic energy conservation.
+
+Outputs to `prism/frontend/dist/`.
+
+## 🧱 Architecture
+
+```
+prism/frontend/src/
+├── App.jsx              # Main app shell, navigation
+├── main.jsx             # React entry point
+├── index.css            # Global styles & design tokens
+├── physics.js           # Skating physics engine (friction, momentum, gravity)
+├── missions.js          # Mission definitions, achievements, discoveries
+├── storage.js           # Progress persistence (localStorage)
+├── utils.js             # Helper utilities
+└── screens/
+    ├── HomeScreen.jsx        # Home dashboard
+    ├── ExploreScreen.jsx     # World selection
+    ├── AchievementsScreen.jsx # Badges & discoveries
+    ├── ProgressScreen.jsx    # Mission progress tracker
+    ├── SettingsScreen.jsx    # Settings & reset
+    └── SkatingWorld.jsx      # Full 3D game (Three.js/R3F)
+```
+
+## 🔬 Physics Model
+
+The physics engine simulates:
+- **Surface friction coefficients**: ice (0.08), wood (0.60), concrete (0.85), grass (0.95)
+- **Momentum**: speed × mass requires braking force × time to stop
+- **Gravity**: 9.81 m/s² pulls skater down slopes
+- **Air resistance**: quadratic drag reduces top speed
+- **Collision**: obstacle bounce with restitution
 
 ---
 
-## 📡 REST API Endpoints
-
-### Solid State Simulation
-`POST /api/simulations/solid-state/`
-```json
-{ "lattice": "FCC", "scale": 1.0 }
-```
-
-### Density Calculation
-`POST /api/simulations/solid-state/density`
-```json
-{ "lattice": "FCC", "edge_length_pm": 361.0, "molar_mass_g_per_mol": 63.55 }
-```
-
-### Friction Simulation
-`POST /api/simulations/friction/`
-```json
-{ "surface": "ice", "mass_kg": 60.0, "initial_velocity_ms": 5.0 }
-```
-
----
-
-## 🔗 Repository Reference
-- GitHub: [https://github.com/nitinpandey-dev/Prism](https://github.com/nitinpandey-dev/Prism)
+*Science Adventure — Part of the PRISM Project*  
+*Teaching science through play, not through definitions.*

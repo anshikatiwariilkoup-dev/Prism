@@ -1,219 +1,126 @@
-import React, { useState, useEffect } from 'react';
-import { fetchLattice } from './api';
-import LatticeViewer from './components/LatticeViewer';
-import ParameterPanel from './components/ParameterPanel';
-import RealWorldPanel from './components/RealWorldPanel';
-import GuidedLesson from './components/GuidedLesson';
-import PackingChart from './components/PackingChart';
-import ErrorBoundary from './components/ErrorBoundary';
-import SkateLabFlow from './modules/skatelab/SkateLabFlow';
-import FrictionModule from './modules/friction/FrictionModule';
+import { useState, useEffect, useCallback } from 'react'
+import HomeScreen from './screens/HomeScreen.jsx'
+import ExploreScreen from './screens/ExploreScreen.jsx'
+import AchievementsScreen from './screens/AchievementsScreen.jsx'
+import ProgressScreen from './screens/ProgressScreen.jsx'
+import SettingsScreen from './screens/SettingsScreen.jsx'
+import SkatingWorld from './screens/SkatingWorld.jsx'
+import { loadProgress, saveProgress } from './storage.js'
 
-function App() {
-  const [activeModule, setActiveModule] = useState('solid-state');
-  const [frictionView, setFrictionView] = useState('3d-game'); // '3d-game' | 'guided-lab'
-  const [lattice, setLattice] = useState('FCC');
-  const [scale, setScale] = useState(1.0);
-  const [latticeData, setLatticeData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [showVoids, setShowVoids] = useState(false);
-
-  // Reset voids when lattice changes away from FCC
-  useEffect(() => {
-    if (lattice !== 'FCC') setShowVoids(false);
-  }, [lattice]);
-
-  // Debounced API fetch on lattice/scale change
-  useEffect(() => {
-    let active = true;
-    const timeout = setTimeout(async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await fetchLattice(lattice, scale);
-        if (active) {
-          setLatticeData(data);
-          setLoading(false);
-        }
-      } catch (err) {
-        if (active) {
-          setError('Cannot reach backend — make sure uvicorn is running on port 8000.');
-          setLoading(false);
-        }
-      }
-    }, 300);
-    return () => { active = false; clearTimeout(timeout); };
-  }, [lattice, scale]);
-
-  return (
-    <div className="app-container">
-      {/* ── Header ── */}
-      <header className="header" style={{ position: 'relative' }}>
-        <a
-          href="https://github.com/nitinpandey-dev/Prism"
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            position: 'absolute',
-            top: '1.5rem',
-            right: '1rem',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            background: 'rgba(255, 255, 255, 0.06)',
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            color: '#E5E7EB',
-            padding: '8px 16px',
-            borderRadius: '20px',
-            fontSize: '0.85rem',
-            fontWeight: 600,
-            textDecoration: 'none',
-            transition: 'all 0.2s ease',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = 'rgba(139, 92, 246, 0.15)';
-            e.currentTarget.style.borderColor = '#8B5CF6';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
-            e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.12)';
-          }}
-        >
-          <svg height="18" width="18" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
-          </svg>
-          <span>GitHub</span>
-        </a>
-
-        <h1>⬡ Prism</h1>
-        <p>Interactive STEM Simulations Platform</p>
-      </header>
-
-      <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', marginBottom: '1.5rem' }}>
-        {[{id:'solid-state', label:'⬡ Solid State Chemistry'}, {id:'friction', label:'⛸ Friction & Motion'}].map(tab => (
-          <button key={tab.id} onClick={() => setActiveModule(tab.id)} style={{
-            background: activeModule === tab.id ? '#7C3AED' : 'rgba(255,255,255,0.06)',
-            border: `1px solid ${activeModule === tab.id ? '#8B5CF6' : 'rgba(255,255,255,0.1)'}`,
-            padding: '10px 28px', borderRadius: '8px', fontSize: '0.95rem', fontWeight: 600,
-            color: activeModule === tab.id ? '#fff' : '#9CA3AF', cursor: 'pointer',
-          }}>{tab.label}</button>
-        ))}
-      </div>
-
-      {activeModule === 'solid-state' && (
-        <>
-          {/* ── API Error banner ── */}
-          {error && (
-            <div className="error-banner">
-              ⚠ {error}
-            </div>
-          )}
-
-      {/* ── 3D Viewer + Parameters ── */}
-      <div className="two-col">
-        <div className="left-col glass-card">
-          <ErrorBoundary label="3D Viewer">
-            <LatticeViewer
-              atoms={latticeData?.atoms || []}
-              lattice={lattice}
-              scale={scale}
-              showVoids={showVoids}
-            />
-          </ErrorBoundary>
-        </div>
-        <div className="right-col glass-card">
-          <ErrorBoundary label="Parameters">
-            <ParameterPanel
-              lattice={lattice}
-              scale={scale}
-              onLatticeChange={setLattice}
-              onScaleChange={setScale}
-              latticeData={latticeData}
-              loading={loading}
-              showVoids={showVoids}
-              onShowVoidsChange={setShowVoids}
-            />
-          </ErrorBoundary>
-        </div>
-      </div>
-
-      {/* ── Real World Panel ── */}
-      <ErrorBoundary label="Real World Panel">
-        <RealWorldPanel lattice={lattice} />
-      </ErrorBoundary>
-
-      {/* ── Guided Lesson ── */}
-      <ErrorBoundary label="Guided Lesson">
-        <GuidedLesson lattice={lattice} latticeData={latticeData} showVoids={showVoids} />
-      </ErrorBoundary>
-
-      {/* ── Packing Chart ── */}
-      <div className="glass-card">
-        <h2 style={{ marginBottom: '1.5rem' }}>Packing Efficiency Comparison</h2>
-        <ErrorBoundary label="Packing Chart">
-          <PackingChart />
-        </ErrorBoundary>
-      </div>
-        </>
-      )}
-
-      {activeModule === 'friction' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
-          {/* Sub-view switcher */}
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '10px' }}>
-            <button
-              onClick={() => setFrictionView('3d-game')}
-              style={{
-                background: frictionView === '3d-game' ? 'linear-gradient(135deg, #10B981, #059669)' : 'rgba(255,255,255,0.06)',
-                border: `1px solid ${frictionView === '3d-game' ? '#10B981' : 'rgba(255,255,255,0.1)'}`,
-                color: '#fff',
-                padding: '8px 20px',
-                borderRadius: '20px',
-                fontWeight: 700,
-                fontSize: '0.88rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                boxShadow: frictionView === '3d-game' ? '0 0 16px rgba(16, 185, 129, 0.35)' : 'none',
-              }}
-            >
-              <span>🎮</span> 3D Skate Physics Game & Sandbox
-            </button>
-            <button
-              onClick={() => setFrictionView('guided-lab')}
-              style={{
-                background: frictionView === 'guided-lab' ? '#7C3AED' : 'rgba(255,255,255,0.06)',
-                border: `1px solid ${frictionView === 'guided-lab' ? '#8B5CF6' : 'rgba(255,255,255,0.1)'}`,
-                color: '#fff',
-                padding: '8px 20px',
-                borderRadius: '20px',
-                fontWeight: 700,
-                fontSize: '0.88rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-            >
-              <span>🎯</span> Step-by-Step Guided Missions (Ages 10-15)
-            </button>
-          </div>
-
-          {frictionView === '3d-game' ? (
-            <ErrorBoundary label="3D Skate Game">
-              <FrictionModule />
-            </ErrorBoundary>
-          ) : (
-            <ErrorBoundary label="Skate Lab Flow">
-              <SkateLabFlow onGoToSolidState={() => setActiveModule('solid-state')} />
-            </ErrorBoundary>
-          )}
-        </div>
-      )}
-    </div>
-  );
+// Nav icons
+function HomeIcon() {
+  return <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+}
+function ExploreIcon() {
+  return <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+}
+function TrophyIcon() {
+  return <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H9v2h6v-2h-2v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>
+}
+function ChartIcon() {
+  return <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14H7v-2h5v2zm5-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+}
+function SettingsIcon() {
+  return <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
 }
 
-export default App;
+const NAV_ITEMS = [
+  { id: 'home',         label: 'Home',      Icon: HomeIcon },
+  { id: 'explore',      label: 'Explore',   Icon: ExploreIcon },
+  { id: 'achievements', label: 'Badges',    Icon: TrophyIcon },
+  { id: 'progress',     label: 'Progress',  Icon: ChartIcon },
+  { id: 'settings',     label: 'Settings',  Icon: SettingsIcon },
+]
+
+// Star field background
+function Stars() {
+  const stars = Array.from({ length: 60 }, (_, i) => ({
+    id: i,
+    left: `${Math.random() * 100}%`,
+    top: `${Math.random() * 100}%`,
+    size: Math.random() * 2 + 1,
+    duration: `${Math.random() * 6 + 4}s`,
+    delay: `${Math.random() * 6}s`,
+  }))
+  return (
+    <div className="stars">
+      {stars.map(s => (
+        <div key={s.id} className="star" style={{
+          left: s.left, top: s.top,
+          width: s.size, height: s.size,
+          animationDuration: s.duration,
+          animationDelay: s.delay,
+        }} />
+      ))}
+    </div>
+  )
+}
+
+export default function App() {
+  const [screen, setScreen] = useState('home')
+  const [activeWorld, setActiveWorld] = useState(null)
+  const [progress, setProgress] = useState(() => loadProgress())
+  const [showNav, setShowNav] = useState(true)
+
+  // Persist progress
+  useEffect(() => {
+    saveProgress(progress)
+  }, [progress])
+
+  const updateProgress = useCallback((updater) => {
+    setProgress(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater }
+      return next
+    })
+  }, [])
+
+  const openWorld = useCallback((worldId) => {
+    setActiveWorld(worldId)
+    setShowNav(false)
+  }, [])
+
+  const closeWorld = useCallback(() => {
+    setActiveWorld(null)
+    setShowNav(true)
+    setScreen('explore')
+  }, [])
+
+  // If a world is active, show it full-screen
+  if (activeWorld === 'skating') {
+    return <SkatingWorld progress={progress} updateProgress={updateProgress} onExit={closeWorld} />
+  }
+
+  const renderScreen = () => {
+    switch (screen) {
+      case 'home':         return <HomeScreen progress={progress} onNavigate={setScreen} onOpenWorld={openWorld} />
+      case 'explore':      return <ExploreScreen progress={progress} onOpenWorld={openWorld} />
+      case 'achievements': return <AchievementsScreen progress={progress} />
+      case 'progress':     return <ProgressScreen progress={progress} />
+      case 'settings':     return <SettingsScreen progress={progress} updateProgress={updateProgress} />
+      default:             return <HomeScreen progress={progress} onNavigate={setScreen} onOpenWorld={openWorld} />
+    }
+  }
+
+  return (
+    <div className="gradient-bg h-full" style={{ position: 'relative', overflow: 'hidden' }}>
+      <Stars />
+      <div style={{ position: 'relative', zIndex: 1, height: 'calc(100% - 70px)', overflowY: 'auto' }}>
+        {renderScreen()}
+      </div>
+      {showNav && (
+        <nav className="main-nav">
+          {NAV_ITEMS.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              className={`nav-item ${screen === id ? 'active' : ''}`}
+              onClick={() => setScreen(id)}
+            >
+              <Icon />
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
+    </div>
+  )
+}
