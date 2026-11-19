@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useCallback, useMemo } from 'react'
+import { useRef, useState, useEffect, useCallback } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Sky, Stars as DreiStars, PerspectiveCamera } from '@react-three/drei'
 import * as THREE from 'three'
@@ -7,42 +7,42 @@ import {
   SURFACES
 } from '../physics.js'
 import {
-  SKATING_MISSIONS, ACHIEVEMENTS, DISCOVERIES
+  SKATING_MISSIONS
 } from '../missions.js'
 import {
   addXP, addDiscovery, completeMission, unlockAchievement
 } from '../storage.js'
 
 // ─────────────────────────────────────────────────────────────
-// WORLD MAP  (surface zones + obstacles)
+// WORLD MAP DEFINITIONS
 // ─────────────────────────────────────────────────────────────
 const SURFACE_MAP = [
   // Central concrete plaza
-  { surface: 'concrete', xMin: -15, xMax: 15, zMin: -15, zMax: 15 },
+  { surface: 'concrete', xMin: -16, xMax: 16, zMin: -16, zMax: 16 },
   // Ice patch north
-  { surface: 'ice', xMin: -12, xMax: 12, zMin: 15, zMax: 40 },
+  { surface: 'ice', xMin: -14, xMax: 14, zMin: 16, zMax: 42 },
   // Grass east
-  { surface: 'grass', xMin: 15, xMax: 50, zMin: -20, zMax: 20 },
+  { surface: 'grass', xMin: 16, xMax: 50, zMin: -20, zMax: 20 },
   // Wood west
-  { surface: 'wood', xMin: -50, xMax: -15, zMin: -20, zMax: 20 },
-  // Ramp leading south-east
-  { surface: 'ramp', type: 'slope', xMin: 10, xMax: 30, zMin: -40, zMax: -15, heightStart: 0, heightEnd: 8 },
-  // Downhill zone south
-  { surface: 'concrete', type: 'slope', xMin: -10, xMax: 10, zMin: -60, zMax: -15, heightStart: 15, heightEnd: 0 },
+  { surface: 'wood', xMin: -50, xMax: -16, zMin: -20, zMax: 20 },
+  // Downhill zone south (starts at height 12 at z=-55 and ramps down smoothly to 0 at z=-16)
+  { surface: 'concrete', type: 'slope', xMin: -12, xMax: 12, zMin: -55, zMax: -16, heightStart: 12, heightEnd: 0 },
 ]
 
+// Natural, well-spaced obstacles (leaving plenty of open skating runway)
 const OBSTACLES = [
-  { x: 5, z: 5, radius: 1.2, type: 'cone', color: '#FF6584' },
-  { x: -6, z: 8, radius: 1.2, type: 'cone', color: '#FFD93D' },
-  { x: 0, z: -10, radius: 1.5, type: 'barrel', color: '#6C63FF' },
-  { x: 20, z: 5, radius: 1.0, type: 'cone', color: '#43E97B' },
-  { x: -25, z: -5, radius: 1.0, type: 'cone', color: '#FF6584' },
-  { x: 3, z: 25, radius: 1.2, type: 'cone', color: '#4FACFE' },
-  { x: -4, z: 30, radius: 1.2, type: 'cone', color: '#FFD93D' },
+  { x: 10, z: 8, radius: 1.0, type: 'cone', color: '#FF6584' },
+  { x: -10, z: 8, radius: 1.0, type: 'cone', color: '#FFD93D' },
+  { x: 8, z: -8, radius: 1.2, type: 'barrel', color: '#6C63FF' },
+  { x: -8, z: -8, radius: 1.2, type: 'barrel', color: '#6C63FF' },
+  { x: 26, z: 8, radius: 1.0, type: 'cone', color: '#43E97B' },
+  { x: -28, z: -6, radius: 1.0, type: 'cone', color: '#FF6584' },
+  { x: 5, z: 32, radius: 1.0, type: 'cone', color: '#4FACFE' },
+  { x: -5, z: 32, radius: 1.0, type: 'cone', color: '#FFD93D' },
 ]
 
 // ─────────────────────────────────────────────────────────────
-// 3-D SKATER CHARACTER
+// 3D SKATER CHARACTER (Facing Forward Along Local +Z)
 // ─────────────────────────────────────────────────────────────
 function Skater({ physState, speed }) {
   const groupRef = useRef()
@@ -55,21 +55,24 @@ function Skater({ physState, speed }) {
 
   useFrame((_, delta) => {
     if (!groupRef.current) return
-    t.current += delta * Math.min(speed * 0.8, 6)
+    const moving = Math.abs(speed) > 0.1
+    if (moving) {
+      t.current += delta * Math.min(Math.abs(speed) * 1.1, 7.5)
+    }
 
-    // Leg swing animation based on speed
-    const swing = Math.sin(t.current) * 0.4 * Math.min(speed / 5, 1)
+    // Dynamic skating stride animation
+    const swing = moving ? Math.sin(t.current) * 0.45 * Math.min(Math.abs(speed) / 4.0, 1) : 0
     if (leftLegRef.current) leftLegRef.current.rotation.x = swing
     if (rightLegRef.current) rightLegRef.current.rotation.x = -swing
-    if (leftArmRef.current) leftArmRef.current.rotation.x = -swing * 0.5
-    if (rightArmRef.current) rightArmRef.current.rotation.x = swing * 0.5
+    if (leftArmRef.current) leftArmRef.current.rotation.x = -swing * 0.55
+    if (rightArmRef.current) rightArmRef.current.rotation.x = swing * 0.55
 
-    // Lean into turns
-    if (groupRef.current) groupRef.current.rotation.z = physState.tilt || 0
+    // Visual roll into turns
+    groupRef.current.rotation.z = THREE.MathUtils.lerp(groupRef.current.rotation.z, physState.tilt || 0, 0.2)
 
-    // Body bobbing
+    // Gentle up-and-down stride bounce
     if (bodyRef.current) {
-      bodyRef.current.position.y = Math.abs(Math.sin(t.current)) * 0.04 * Math.min(speed / 5, 1)
+      bodyRef.current.position.y = moving ? Math.abs(Math.sin(t.current)) * 0.05 : 0
     }
   })
 
@@ -81,20 +84,20 @@ function Skater({ physState, speed }) {
     <group ref={groupRef}>
       {/* Helmet */}
       <mesh position={[0, 1.78, 0]} castShadow>
-        <sphereGeometry args={[0.22, 10, 8]} />
+        <sphereGeometry args={[0.22, 12, 10]} />
         <meshLambertMaterial color={helmetColor} />
       </mesh>
-      {/* Visor */}
-      <mesh position={[0, 1.73, 0.18]} castShadow>
-        <boxGeometry args={[0.3, 0.1, 0.05]} />
-        <meshLambertMaterial color="#87CEEB" transparent opacity={0.6} />
+      {/* Visor pointing forward (+Z) */}
+      <mesh position={[0, 1.73, 0.17]} castShadow>
+        <boxGeometry args={[0.28, 0.09, 0.06]} />
+        <meshLambertMaterial color="#87CEEB" transparent opacity={0.7} />
       </mesh>
       {/* Head */}
       <mesh position={[0, 1.58, 0]} castShadow>
-        <sphereGeometry args={[0.18, 8, 6]} />
+        <sphereGeometry args={[0.18, 10, 8]} />
         <meshLambertMaterial color={skinColor} />
       </mesh>
-      {/* Body */}
+      {/* Torso */}
       <group ref={bodyRef}>
         <mesh position={[0, 1.2, 0]} castShadow>
           <boxGeometry args={[0.38, 0.5, 0.22]} />
@@ -102,14 +105,14 @@ function Skater({ physState, speed }) {
         </mesh>
         {/* Left arm */}
         <group ref={leftArmRef} position={[0.26, 1.28, 0]}>
-          <mesh castShadow>
+          <mesh castShadow position={[0, -0.16, 0]}>
             <boxGeometry args={[0.1, 0.38, 0.1]} />
             <meshLambertMaterial color={helmetColor} />
           </mesh>
         </group>
         {/* Right arm */}
         <group ref={rightArmRef} position={[-0.26, 1.28, 0]}>
-          <mesh castShadow>
+          <mesh castShadow position={[0, -0.16, 0]}>
             <boxGeometry args={[0.1, 0.38, 0.1]} />
             <meshLambertMaterial color={helmetColor} />
           </mesh>
@@ -120,37 +123,33 @@ function Skater({ physState, speed }) {
         <boxGeometry args={[0.36, 0.2, 0.2]} />
         <meshLambertMaterial color="#2A2A4A" />
       </mesh>
-      {/* Left leg */}
+      {/* Left leg + skate */}
       <group ref={leftLegRef} position={[0.14, 0.8, 0]}>
         <mesh position={[0, -0.22, 0]} castShadow>
           <boxGeometry args={[0.14, 0.44, 0.14]} />
           <meshLambertMaterial color="#2A2A4A" />
         </mesh>
-        {/* Left skate */}
-        <mesh position={[0, -0.5, 0.06]} castShadow>
-          <boxGeometry args={[0.14, 0.1, 0.32]} />
-          <meshLambertMaterial color="#999" />
+        <mesh position={[0, -0.48, 0.04]} castShadow>
+          <boxGeometry args={[0.14, 0.09, 0.3]} />
+          <meshLambertMaterial color="#4FACFE" />
         </mesh>
-        {/* Blade */}
-        <mesh position={[0, -0.56, 0.06]}>
-          <boxGeometry args={[0.02, 0.04, 0.3]} />
+        <mesh position={[0, -0.54, 0.04]}>
+          <boxGeometry args={[0.02, 0.04, 0.28]} />
           <meshLambertMaterial color="silver" />
         </mesh>
       </group>
-      {/* Right leg */}
+      {/* Right leg + skate */}
       <group ref={rightLegRef} position={[-0.14, 0.8, 0]}>
         <mesh position={[0, -0.22, 0]} castShadow>
           <boxGeometry args={[0.14, 0.44, 0.14]} />
           <meshLambertMaterial color="#2A2A4A" />
         </mesh>
-        {/* Right skate */}
-        <mesh position={[0, -0.5, 0.06]} castShadow>
-          <boxGeometry args={[0.14, 0.1, 0.32]} />
-          <meshLambertMaterial color="#999" />
+        <mesh position={[0, -0.48, 0.04]} castShadow>
+          <boxGeometry args={[0.14, 0.09, 0.3]} />
+          <meshLambertMaterial color="#4FACFE" />
         </mesh>
-        {/* Blade */}
-        <mesh position={[0, -0.56, 0.06]}>
-          <boxGeometry args={[0.02, 0.04, 0.3]} />
+        <mesh position={[0, -0.54, 0.04]}>
+          <boxGeometry args={[0.02, 0.04, 0.28]} />
           <meshLambertMaterial color="silver" />
         </mesh>
       </group>
@@ -159,164 +158,99 @@ function Skater({ physState, speed }) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// SKATE PARK GROUND
+// SKATE PARK 3D ENVIRONMENT
 // ─────────────────────────────────────────────────────────────
 function SkatePark() {
   return (
     <group>
-      {/* Main concrete plaza */}
+      {/* Main Concrete Plaza (smooth light grey) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-        <planeGeometry args={[30, 30]} />
-        <meshLambertMaterial color="#8B9099" />
+        <planeGeometry args={[32, 32]} />
+        <meshLambertMaterial color="#9AA0A6" />
       </mesh>
 
-      {/* Grid lines on concrete */}
-      {[-12, -6, 0, 6, 12].map(v => (
-        <group key={v}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[v, 0.01, 0]}>
-            <planeGeometry args={[0.08, 30]} />
-            <meshLambertMaterial color="#7A8088" />
-          </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, v]}>
-            <planeGeometry args={[30, 0.08]} />
-            <meshLambertMaterial color="#7A8088" />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Ice patch - north */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 27]} receiveShadow>
-        <planeGeometry args={[24, 25]} />
-        <meshLambertMaterial color="#A8D8EA" transparent opacity={0.9} />
-      </mesh>
-      {/* Ice shimmer overlay */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 27]}>
-        <planeGeometry args={[24, 25]} />
-        <meshLambertMaterial color="white" transparent opacity={0.15} />
-      </mesh>
-      {/* Ice label ring */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 27]}>
-        <ringGeometry args={[9.5, 10, 32]} />
-        <meshLambertMaterial color="#87CEEB" transparent opacity={0.4} />
+      {/* Surface boundary border lines on concrete */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
+        <ringGeometry args={[15.6, 16.0, 4]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.3} />
       </mesh>
 
-      {/* Grass - east */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[32, 0, 0]} receiveShadow>
-        <planeGeometry args={[35, 40]} />
+      {/* Ice Patch - North (Z = +16 to +42) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 29]} receiveShadow>
+        <planeGeometry args={[28, 26]} />
+        <meshLambertMaterial color="#A8D8EA" />
+      </mesh>
+      {/* Ice gloss effect */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 29]}>
+        <planeGeometry args={[27.6, 25.6]} />
+        <meshBasicMaterial color="#E0F7FA" transparent opacity={0.35} />
+      </mesh>
+
+      {/* Grass Field - East (X = +16 to +50) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[33, 0, 0]} receiveShadow>
+        <planeGeometry args={[34, 40]} />
         <meshLambertMaterial color="#56AB2F" />
       </mesh>
-      {/* Grass texture bumps */}
-      {Array.from({ length: 20 }, (_, i) => (
-        <mesh key={i}
-          rotation={[-Math.PI / 2, 0, Math.random() * Math.PI]}
-          position={[20 + Math.random() * 20, 0.01, -18 + Math.random() * 36]}
-        >
-          <planeGeometry args={[0.5 + Math.random(), 0.3]} />
-          <meshLambertMaterial color="#4a9a26" />
-        </mesh>
-      ))}
 
-      {/* Wood platform - west */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-32, 0, 0]} receiveShadow>
-        <planeGeometry args={[35, 40]} />
+      {/* Wooden Platform - West (X = -50 to -16) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-33, 0, 0]} receiveShadow>
+        <planeGeometry args={[34, 40]} />
         <meshLambertMaterial color="#C8864E" />
       </mesh>
-      {/* Wood planks */}
-      {[-30, -26, -22, -18, -14].map(x => (
+      {/* Wooden plank separation lines */}
+      {[-45, -40, -35, -30, -25, -20].map(x => (
         <mesh key={x} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.01, 0]}>
-          <planeGeometry args={[0.1, 40]} />
-          <meshLambertMaterial color="#B07840" />
+          <planeGeometry args={[0.15, 40]} />
+          <meshBasicMaterial color="#8D5524" />
         </mesh>
       ))}
 
-      {/* Downhill slope - south */}
+      {/* Downhill Slope - South (from Z=-55 down to Z=-16, elevation 12 to 0) */}
       <mesh
-        rotation={[-Math.PI / 2 + 0.22, 0, 0]}
-        position={[0, 7, -40]}
+        position={[0, 6, -35.5]}
+        rotation={[Math.atan2(12, 39), 0, 0]}
         receiveShadow
       >
-        <planeGeometry args={[20, 50]} />
-        <meshLambertMaterial color="#8B9099" />
+        <planeGeometry args={[24, Math.sqrt(39 * 39 + 12 * 12)]} />
+        <meshLambertMaterial color="#88929A" />
+      </mesh>
+      {/* Top platform at downhill start */}
+      <mesh position={[0, 12, -63]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[24, 16]} />
+        <meshLambertMaterial color="#7D868E" />
       </mesh>
 
-      {/* Ramp - SE corner */}
-      <mesh
-        rotation={[-Math.PI / 2 + 0.4, 0, 0]}
-        position={[20, 2, -28]}
-        receiveShadow
-      >
-        <planeGeometry args={[20, 25]} />
-        <meshLambertMaterial color="#6B7280" />
-      </mesh>
-
-      {/* Far ground (sky-box filler) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.1, 0]} receiveShadow>
+      {/* Distant landscape */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 0]} receiveShadow>
         <planeGeometry args={[300, 300]} />
-        <meshLambertMaterial color="#2D4A1E" />
+        <meshLambertMaterial color="#1E392A" />
       </mesh>
 
-      {/* Boundary walls (invisible physics, visual hint) */}
+      {/* Outer arena safety curbs */}
       {[
-        [0, 1, -65, 120, 2, 0.5],
-        [0, 1, 65, 120, 2, 0.5],
-        [-65, 1, 0, 0.5, 2, 130],
-        [65, 1, 0, 0.5, 2, 130],
+        [0, 0.4, -68, 136, 0.8, 0.8],
+        [0, 0.4, 68, 136, 0.8, 0.8],
+        [-68, 0.4, 0, 0.8, 0.8, 136],
+        [68, 0.4, 0, 0.8, 0.8, 136],
       ].map(([x, y, z, w, h, d], i) => (
-        <mesh key={i} position={[x, y, z]}>
+        <mesh key={i} position={[x, y, z]} castShadow receiveShadow>
           <boxGeometry args={[w, h, d]} />
-          <meshLambertMaterial color="#1a1a2e" transparent opacity={0.3} />
+          <meshLambertMaterial color="#3A3E4E" />
         </mesh>
       ))}
 
-      {/* Quarter-pipe ramp */}
-      <QuarterPipe position={[-12, 0, -14]} />
-      <QuarterPipe position={[12, 0, -14]} rotation={[0, Math.PI, 0]} />
+      {/* Trees decorating the park periphery */}
+      <Tree position={[24, 0, 22]} />
+      <Tree position={[38, 0, -14]} />
+      <Tree position={[40, 0, 16]} />
+      <Tree position={[-38, 0, 24]} />
+      <Tree position={[-42, 0, -22]} />
 
-      {/* Benches */}
-      <Bench position={[6, 0, 13]} />
-      <Bench position={[-6, 0, 13]} />
-
-      {/* Trees on grass */}
-      <Tree position={[20, 0, 15]} />
-      <Tree position={[35, 0, -10]} />
-      <Tree position={[42, 0, 10]} />
-
-      {/* Lamp posts */}
-      <Lamp position={[14, 0, 14]} />
-      <Lamp position={[-14, 0, 14]} />
-      <Lamp position={[14, 0, -14]} />
-    </group>
-  )
-}
-
-function QuarterPipe({ position, rotation = [0, 0, 0] }) {
-  return (
-    <group position={position} rotation={rotation}>
-      <mesh position={[0, 1.5, 0]} castShadow receiveShadow>
-        <boxGeometry args={[6, 3, 0.4]} />
-        <meshLambertMaterial color="#5a6372" />
-      </mesh>
-      <mesh position={[0, 0, 1.5]} castShadow receiveShadow>
-        <boxGeometry args={[6, 0.4, 3]} />
-        <meshLambertMaterial color="#5a6372" />
-      </mesh>
-    </group>
-  )
-}
-
-function Bench({ position }) {
-  return (
-    <group position={position}>
-      <mesh position={[0, 0.5, 0]} castShadow>
-        <boxGeometry args={[2, 0.1, 0.5]} />
-        <meshLambertMaterial color="#8B6914" />
-      </mesh>
-      {[-0.8, 0.8].map(x => (
-        <mesh key={x} position={[x, 0.25, 0]} castShadow>
-          <boxGeometry args={[0.1, 0.5, 0.5]} />
-          <meshLambertMaterial color="#6B4F14" />
-        </mesh>
-      ))}
+      {/* Street lamps with soft lighting */}
+      <Lamp position={[15, 0, 15]} />
+      <Lamp position={[-15, 0, 15]} />
+      <Lamp position={[15, 0, -15]} />
+      <Lamp position={[-15, 0, -15]} />
     </group>
   )
 }
@@ -324,16 +258,16 @@ function Bench({ position }) {
 function Tree({ position }) {
   return (
     <group position={position}>
-      <mesh position={[0, 1, 0]} castShadow>
-        <cylinderGeometry args={[0.15, 0.2, 2, 6]} />
+      <mesh position={[0, 1.2, 0]} castShadow>
+        <cylinderGeometry args={[0.2, 0.28, 2.4, 7]} />
         <meshLambertMaterial color="#5D4037" />
       </mesh>
-      <mesh position={[0, 2.8, 0]} castShadow>
-        <coneGeometry args={[1.2, 2.5, 7]} />
+      <mesh position={[0, 3.2, 0]} castShadow>
+        <coneGeometry args={[1.5, 3.0, 8]} />
         <meshLambertMaterial color="#2E7D32" />
       </mesh>
-      <mesh position={[0, 3.8, 0]} castShadow>
-        <coneGeometry args={[0.8, 1.8, 7]} />
+      <mesh position={[0, 4.5, 0]} castShadow>
+        <coneGeometry args={[1.0, 2.2, 8]} />
         <meshLambertMaterial color="#388E3C" />
       </mesh>
     </group>
@@ -343,39 +277,32 @@ function Tree({ position }) {
 function Lamp({ position }) {
   return (
     <group position={position}>
-      <mesh position={[0, 2.5, 0]} castShadow>
-        <cylinderGeometry args={[0.05, 0.08, 5, 6]} />
-        <meshLambertMaterial color="#444" />
+      <mesh position={[0, 2.8, 0]} castShadow>
+        <cylinderGeometry args={[0.06, 0.09, 5.6, 6]} />
+        <meshLambertMaterial color="#4A4A5A" />
       </mesh>
-      <mesh position={[0, 5.2, 0]}>
-        <sphereGeometry args={[0.25, 8, 6]} />
-        <meshLambertMaterial color="#FFD93D" emissive="#FFD93D" emissiveIntensity={0.8} />
+      <mesh position={[0, 5.6, 0]}>
+        <sphereGeometry args={[0.25, 10, 8]} />
+        <meshBasicMaterial color="#FFF9C4" />
       </mesh>
-      <pointLight position={[0, 5.2, 0]} intensity={0.8} distance={12} color="#fff8dc" />
+      <pointLight position={[0, 5.6, 0]} intensity={0.6} distance={14} color="#FFF9C4" />
     </group>
   )
 }
 
-// Obstacle objects
 function Obstacles() {
   return (
     <group>
       {OBSTACLES.map((obs, i) => (
         <group key={i} position={[obs.x, 0, obs.z]}>
           {obs.type === 'cone' ? (
-            <>
-              <mesh position={[0, 0.5, 0]} castShadow>
-                <coneGeometry args={[obs.radius * 0.5, 1, 8]} />
-                <meshLambertMaterial color={obs.color} />
-              </mesh>
-              <mesh position={[0, 0.05, 0]}>
-                <cylinderGeometry args={[obs.radius * 0.65, obs.radius * 0.65, 0.1, 8]} />
-                <meshLambertMaterial color="white" />
-              </mesh>
-            </>
+            <mesh position={[0, 0.5, 0]} castShadow>
+              <coneGeometry args={[obs.radius * 0.45, 1.0, 10]} />
+              <meshLambertMaterial color={obs.color} />
+            </mesh>
           ) : (
             <mesh position={[0, 0.6, 0]} castShadow>
-              <cylinderGeometry args={[0.5, 0.5, 1.2, 10]} />
+              <cylinderGeometry args={[obs.radius * 0.45, obs.radius * 0.45, 1.2, 12]} />
               <meshLambertMaterial color={obs.color} />
             </mesh>
           )}
@@ -385,135 +312,92 @@ function Obstacles() {
   )
 }
 
-// Surface labels floating above zones
-function SurfaceLabel({ position, text, color }) {
-  return null // Three.js Html text skipped for performance – shown in HUD instead
-}
-
 // ─────────────────────────────────────────────────────────────
 // MISSION GOAL MARKER
 // ─────────────────────────────────────────────────────────────
 function GoalMarker({ position, radius = 3 }) {
   const ringRef = useRef()
-  const beamRef = useRef()
+  const starRef = useRef()
+
   useFrame((state) => {
-    if (ringRef.current) ringRef.current.rotation.y += 0.02
-    if (beamRef.current) {
-      beamRef.current.position.y = 2 + Math.sin(state.clock.elapsedTime * 2) * 0.3
+    if (ringRef.current) ringRef.current.rotation.z += 0.025
+    if (starRef.current) {
+      starRef.current.rotation.y += 0.03
+      starRef.current.position.y = 2.0 + Math.sin(state.clock.elapsedTime * 2.5) * 0.25
     }
   })
+
   return (
     <group position={[position.x, 0, position.z]}>
-      {/* Ground ring */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]}>
-        <ringGeometry args={[radius - 0.3, radius, 32]} />
-        <meshLambertMaterial color="#FFD93D" transparent opacity={0.7} />
+      {/* Ground pulsing ring */}
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]}>
+        <ringGeometry args={[radius - 0.4, radius, 32]} />
+        <meshBasicMaterial color="#FFD93D" transparent opacity={0.8} />
       </mesh>
-      {/* Rotating ring */}
-      <group ref={ringRef} position={[0, 0.5, 0]}>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[radius * 0.6, 0.12, 8, 32]} />
-          <meshLambertMaterial color="#FFD93D" emissive="#FFD93D" emissiveIntensity={0.5} />
+      {/* Rotating golden star marker */}
+      <group ref={starRef}>
+        <mesh position={[0, 0, 0]}>
+          <octahedronGeometry args={[0.6]} />
+          <meshLambertMaterial color="#FFD93D" />
         </mesh>
       </group>
-      {/* Star */}
-      <group ref={beamRef}>
-        <mesh position={[0, 2, 0]}>
-          <octahedronGeometry args={[0.5]} />
-          <meshLambertMaterial color="#FFD93D" emissive="#FFD93D" emissiveIntensity={0.8} />
-        </mesh>
-      </group>
-      <pointLight position={[0, 1, 0]} intensity={1} distance={8} color="#FFD93D" />
+      <pointLight position={[0, 1.5, 0]} intensity={1.2} distance={10} color="#FFD93D" />
     </group>
   )
 }
 
-// Rolling ball for mission 2
 function RollingBall({ position, visible }) {
   const ref = useRef()
   useFrame((_, dt) => {
     if (ref.current && visible) {
-      ref.current.rotation.x += dt * 2
+      ref.current.rotation.x += dt * 3
     }
   })
   if (!visible) return null
   return (
     <group position={[position.x, 0.6, position.z]}>
       <mesh ref={ref} castShadow>
-        <sphereGeometry args={[0.6, 12, 10]} />
+        <sphereGeometry args={[0.65, 16, 12]} />
         <meshLambertMaterial color="#ffffff" />
       </mesh>
-      {/* Patches */}
-      {[0, 1, 2, 3, 4].map(i => (
-        <mesh key={i}
-          position={[
-            Math.sin(i * 1.26) * 0.55,
-            Math.cos(i * 1.26) * 0.55,
-            0
-          ]}
-        >
-          <circleGeometry args={[0.15, 6]} />
-          <meshLambertMaterial color="#222" />
-        </mesh>
-      ))}
     </group>
   )
 }
 
 // ─────────────────────────────────────────────────────────────
-// CAMERA CONTROLLER (third-person follow)
+// SMOOTH THIRD-PERSON FOLLOW CAMERA
 // ─────────────────────────────────────────────────────────────
 function CameraController({ physState }) {
   const { camera } = useThree()
-  const target = useRef(new THREE.Vector3())
-  const camPos = useRef(new THREE.Vector3())
+  const targetPos = useRef(new THREE.Vector3())
+  const camPos = useRef(new THREE.Vector3(0, 5, -8))
 
   useFrame(() => {
     const { position, rotation } = physState
-    // Target = skater's head
-    target.current.set(position.x, position.y + 1, position.z)
 
-    // Camera behind + above skater
-    const dist = 8, height = 5
-    const desiredX = position.x - Math.sin(rotation) * dist
-    const desiredZ = position.z - Math.cos(rotation) * dist
+    // Focus point: skater's chest
+    targetPos.current.set(position.x, position.y + 1.2, position.z)
+
+    // Camera placement: strictly behind skater along their direction of motion
+    // Skater faces dir (sin(rot), 0, cos(rot)). Behind skater is -dir.
+    const dist = 7.5
+    const height = 4.2
+    const behindX = position.x - Math.sin(rotation) * dist
+    const behindZ = position.z - Math.cos(rotation) * dist
     const desiredY = position.y + height
 
-    camPos.current.lerp(
-      new THREE.Vector3(desiredX, desiredY, desiredZ),
-      0.08
-    )
+    const desiredPos = new THREE.Vector3(behindX, desiredY, behindZ)
+
+    // Smooth lerp (0.12) ensures zero camera jitter and responsive turning
+    camPos.current.lerp(desiredPos, 0.12)
     camera.position.copy(camPos.current)
-    camera.lookAt(target.current)
+    camera.lookAt(targetPos.current)
   })
 
   return null
 }
 
-// ─────────────────────────────────────────────────────────────
-// PHYSICS CONTROLLER (keyboard + touch)
-// ─────────────────────────────────────────────────────────────
-function PhysicsController({ inputRef, physRef, onStateChange }) {
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05)
-    const input = inputRef.current
-    const nextState = updatePhysics(physRef.current, input, dt, SURFACE_MAP)
-
-    // Collision with obstacles
-    const col = checkCollision(nextState.position, OBSTACLES)
-    if (col.hit) {
-      nextState.position.x += col.normal.x * 0.5
-      nextState.position.z += col.normal.z * 0.5
-      nextState.speed *= 0.4
-    }
-
-    physRef.current = nextState
-    onStateChange({ ...nextState })
-  })
-  return null
-}
-
-// Skater mesh positioned at physics state
+// Skater mesh in world coordinates
 function SkaterMesh({ physState }) {
   const groupRef = useRef()
 
@@ -524,7 +408,8 @@ function SkaterMesh({ physState }) {
       physState.position.y,
       physState.position.z
     )
-    groupRef.current.rotation.y = physState.rotation + Math.PI
+    // Character models point along +Z; physState.rotation is the yaw
+    groupRef.current.rotation.y = physState.rotation
   })
 
   return (
@@ -534,8 +419,28 @@ function SkaterMesh({ physState }) {
   )
 }
 
+function PhysicsController({ inputRef, physRef, onStateChange }) {
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05)
+    const input = inputRef.current
+    const nextState = updatePhysics(physRef.current, input, dt, SURFACE_MAP)
+
+    // Collision response with obstacles
+    const col = checkCollision(nextState.position, OBSTACLES)
+    if (col.hit) {
+      nextState.position.x += col.normal.x * 0.4
+      nextState.position.z += col.normal.z * 0.4
+      nextState.speed *= 0.5
+    }
+
+    physRef.current = nextState
+    onStateChange({ ...nextState })
+  })
+  return null
+}
+
 // ─────────────────────────────────────────────────────────────
-// DISCOVERY POPUP OVERLAY
+// DIALOG & OVERLAY COMPONENTS
 // ─────────────────────────────────────────────────────────────
 function DiscoveryPopup({ discovery, onContinue }) {
   return (
@@ -589,9 +494,6 @@ function DiscoveryPopup({ discovery, onContinue }) {
   )
 }
 
-// ─────────────────────────────────────────────────────────────
-// MISSION SUCCESS / FAILURE OVERLAYS
-// ─────────────────────────────────────────────────────────────
 function MissionResult({ result, mission, onRetry, onContinue }) {
   const success = result.success
   return (
@@ -640,9 +542,6 @@ function MissionResult({ result, mission, onRetry, onContinue }) {
   )
 }
 
-// ─────────────────────────────────────────────────────────────
-// MISSION SELECTOR PANEL
-// ─────────────────────────────────────────────────────────────
 function MissionPanel({ missions, progress, onSelectMission, onClose }) {
   const missionProgress = progress.missions?.skating || {}
   return (
@@ -674,7 +573,7 @@ function MissionPanel({ missions, progress, onSelectMission, onClose }) {
           Complete missions to discover the science behind skating!
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {missions.map((m, i) => {
+          {missions.map((m) => {
             const done = missionProgress[m.id]
             return (
               <div key={m.id} style={{
@@ -731,18 +630,15 @@ function MissionPanel({ missions, progress, onSelectMission, onClose }) {
   )
 }
 
-// ─────────────────────────────────────────────────────────────
-// MOBILE JOYSTICK
-// ─────────────────────────────────────────────────────────────
 function MobileControls({ onInput }) {
-  const joystickRef = useRef(null)
+  const [knobPos, setKnobPos] = useState({ x: 0, y: 0 })
   const touchIdRef = useRef(null)
   const centerRef = useRef({ x: 0, y: 0 })
 
   const handleTouchStart = (e) => {
     const touch = e.touches[0]
     touchIdRef.current = touch.identifier
-    const rect = joystickRef.current.getBoundingClientRect()
+    const rect = e.currentTarget.getBoundingClientRect()
     centerRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
     e.preventDefault()
   }
@@ -752,10 +648,21 @@ function MobileControls({ onInput }) {
       if (e.touches[i].identifier === touchIdRef.current) {
         const dx = e.touches[i].clientX - centerRef.current.x
         const dy = e.touches[i].clientY - centerRef.current.y
-        const max = 40
-        const nx = Math.max(-1, Math.min(1, dx / max))
-        const ny = Math.max(-1, Math.min(1, dy / max))
-        onInput({ steer: nx, forward: ny < -0.3, backward: ny > 0.3 })
+        const maxDist = 42
+        const dist = Math.sqrt(dx * dx + dy * dy)
+        const clampedDist = Math.min(dist, maxDist)
+        const angle = Math.atan2(dy, dx)
+        const knobX = Math.cos(angle) * clampedDist
+        const knobY = Math.sin(angle) * clampedDist
+        setKnobPos({ x: knobX, y: knobY })
+
+        const nx = dx / maxDist
+        const ny = dy / maxDist
+        onInput({
+          steer: Math.max(-1, Math.min(1, nx * 1.2)),
+          forward: ny < -0.25,
+          backward: ny > 0.35,
+        })
         e.preventDefault()
         return
       }
@@ -763,40 +670,49 @@ function MobileControls({ onInput }) {
   }
 
   const handleTouchEnd = () => {
+    touchIdRef.current = null
+    setKnobPos({ x: 0, y: 0 })
     onInput({ steer: 0, forward: false, backward: false })
   }
 
   return (
-    <div style={{ position: 'absolute', bottom: 80, left: 20, zIndex: 20 }}>
-      {/* Joystick base */}
+    <div
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      style={{
+        position: 'absolute',
+        bottom: 80,
+        left: 24,
+        width: 110,
+        height: 110,
+        borderRadius: '50%',
+        background: 'rgba(25, 25, 45, 0.65)',
+        backdropFilter: 'blur(10px)',
+        border: '2px solid rgba(255, 255, 255, 0.25)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        touchAction: 'none',
+        zIndex: 30,
+      }}
+    >
       <div
-        ref={joystickRef}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
         style={{
-          width: 100, height: 100,
-          background: 'rgba(255,255,255,0.1)',
-          border: '2px solid rgba(255,255,255,0.2)',
+          width: 48,
+          height: 48,
           borderRadius: '50%',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          touchAction: 'none',
+          background: 'linear-gradient(135deg, #6C63FF, #8B85FF)',
+          boxShadow: '0 4px 15px rgba(108, 99, 255, 0.6)',
+          transform: `translate(${knobPos.x}px, ${knobPos.y}px)`,
+          transition: knobPos.x === 0 && knobPos.y === 0 ? 'transform 0.15s ease-out' : 'none',
+          pointerEvents: 'none',
         }}
-      >
-        <div style={{
-          width: 44, height: 44,
-          background: 'rgba(108,99,255,0.7)',
-          borderRadius: '50%',
-          border: '2px solid rgba(108,99,255,0.9)',
-        }} />
-      </div>
+      />
     </div>
   )
 }
 
-// ─────────────────────────────────────────────────────────────
-// PAUSE MENU
-// ─────────────────────────────────────────────────────────────
 function PauseMenu({ onResume, onExit }) {
   return (
     <div className="overlay">
@@ -812,9 +728,6 @@ function PauseMenu({ onResume, onExit }) {
   )
 }
 
-// ─────────────────────────────────────────────────────────────
-// MISSION BRIEFING
-// ─────────────────────────────────────────────────────────────
 function MissionBriefing({ mission, onStart, onCancel }) {
   return (
     <div className="overlay">
@@ -856,7 +769,7 @@ function MissionBriefing({ mission, onStart, onCancel }) {
 export default function SkatingWorld({ progress, updateProgress, onExit }) {
   const [gameMode, setGameMode] = useState('freeplay') // freeplay | mission
   const [activeMission, setActiveMission] = useState(null)
-  const [missionPhase, setMissionPhase] = useState('briefing') // briefing|playing|result
+  const [missionPhase, setMissionPhase] = useState('briefing') // briefing | playing | result
   const [missionResult, setMissionResult] = useState(null)
   const [showMissionPanel, setShowMissionPanel] = useState(false)
   const [showPause, setShowPause] = useState(false)
@@ -872,7 +785,7 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
   const timerRef = useRef(null)
   const retryCountRef = useRef(0)
 
-  // ── Keyboard input ──────────────────────────────
+  // ── Keyboard Controls ───────────────────────────
   useEffect(() => {
     const onDown = (e) => {
       keysRef.current.add(e.code)
@@ -882,19 +795,22 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
     const onUp = (e) => keysRef.current.delete(e.code)
     window.addEventListener('keydown', onDown)
     window.addEventListener('keyup', onUp)
-    return () => { window.removeEventListener('keydown', onDown); window.removeEventListener('keyup', onUp) }
+    return () => {
+      window.removeEventListener('keydown', onDown)
+      window.removeEventListener('keyup', onUp)
+    }
   }, [])
 
-  // Poll keys every frame
+  // Poll keys every animation frame for fluid input
   useEffect(() => {
     let raf
     const poll = () => {
       const k = keysRef.current
       inputRef.current = {
-        forward:  k.has('ArrowUp')   || k.has('KeyW'),
-        backward: k.has('ArrowDown') || k.has('KeyS'),
-        steer:   (k.has('ArrowRight') || k.has('KeyD') ? 1 : 0)
-                -(k.has('ArrowLeft')  || k.has('KeyA') ? 1 : 0),
+        forward:  k.has('ArrowUp')    || k.has('KeyW'),
+        backward: k.has('ArrowDown')  || k.has('KeyS'),
+        steer:   (k.has('ArrowLeft')  || k.has('KeyA') ? 1 : 0)
+                -(k.has('ArrowRight') || k.has('KeyD') ? 1 : 0),
         jump:    k.has('Space'),
       }
       raf = requestAnimationFrame(poll)
@@ -903,13 +819,13 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
     return () => cancelAnimationFrame(raf)
   }, [])
 
-  // ── Mission timer ───────────────────────────────
+  // ── Mission timer countdown ────────────────────
   useEffect(() => {
     if (gameMode === 'mission' && missionPhase === 'playing' && !paused) {
       timerRef.current = setInterval(() => {
         setMissionTimer(t => {
           const next = t - 1
-          if (next <= 0) { failMission('Time\'s up! Try again!'); return 0 }
+          if (next <= 0) { failMission('Time is up! Try again!'); return 0 }
           return next
         })
       }, 1000)
@@ -917,15 +833,13 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
     return () => clearInterval(timerRef.current)
   }, [gameMode, missionPhase, paused, activeMission])
 
-  // ── Track position for mission goal ────────────
+  // ── Mission goal check ─────────────────────────
   useEffect(() => {
     if (gameMode !== 'mission' || missionPhase !== 'playing' || !activeMission) return
     const interval = setInterval(() => {
       const pos = physRef.current.position
       const goal = activeMission.setup.goalPos
-      const dist = Math.sqrt(
-        (pos.x - goal.x) ** 2 + (pos.z - goal.z) ** 2
-      )
+      const dist = Math.sqrt((pos.x - goal.x) ** 2 + (pos.z - goal.z) ** 2)
       if (dist < activeMission.setup.goalRadius) {
         clearInterval(interval)
         succeedMission()
@@ -934,7 +848,7 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
     return () => clearInterval(interval)
   }, [gameMode, missionPhase, activeMission])
 
-  // ── First visit achievement ─────────────────────
+  // First skate badge
   useEffect(() => {
     if (!progress.achievements?.includes('first_skate')) {
       updateProgress(p => unlockAchievement(addXP(p, 20), 'first_skate'))
@@ -972,7 +886,6 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
     if (!activeMission) return
     setMissionPhase('playing')
     setMissionTimer(activeMission.setup.timeLimit)
-    // Teleport skater to start
     const sp = activeMission.setup.startPos
     const s = createPhysicsState()
     s.position = { ...sp }
@@ -984,7 +897,6 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
     if (!activeMission) return
     const timeLeft = missionTimer
     const totalTime = activeMission.setup.timeLimit
-    // Calculate stars based on time and mission
     let stars = 1
     if (timeLeft > totalTime * 0.6) stars = 3
     else if (timeLeft > totalTime * 0.3) stars = 2
@@ -995,19 +907,16 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
     setMissionPhase('result')
     clearInterval(timerRef.current)
 
-    // Update progress
     updateProgress(p => {
       let np = completeMission(p, 'skating', activeMission.id, stars)
       np = addXP(np, xpGained)
       np = addDiscovery(np, activeMission.discovery.id)
       np = unlockAchievement(np, 'discoverer')
-      // Check mission-specific achievements
       if (activeMission.id === 'slippery_surprise') np = unlockAchievement(np, 'ice_crosser')
       if (activeMission.id === 'stop_before_ball') np = unlockAchievement(np, 'full_stop')
       if (activeMission.id === 'changing_track') np = unlockAchievement(np, 'surface_master')
       if (activeMission.id === 'downhill_challenge') np = unlockAchievement(np, 'hill_conqueror')
       if (activeMission.id === 'design_route') np = unlockAchievement(np, 'route_designer')
-      // Check all missions done
       const missions = np.missions?.skating || {}
       if (Object.keys(missions).length >= 5) np = unlockAchievement(np, 'all_missions')
       return np
@@ -1035,73 +944,71 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
     setMissionPhase('briefing')
     setMissionResult(null)
     clearInterval(timerRef.current)
-    // Show discovery popup after success
     if (missionResult?.success && activeMission?.discovery) {
       setTimeout(() => setShowDiscovery(activeMission.discovery), 300)
     }
   }, [missionResult, activeMission])
 
-  // Surface indicator for HUD
   const currentSurface = SURFACES[physState.surface] || SURFACES.concrete
   const surfaceEmoji = {
     concrete: '🛣️', ice: '🧊', grass: '🌿', wood: '🪵', ramp: '🛹',
   }[physState.surface] || '🛣️'
 
-  const speedKmh = Math.round(physState.speed * 3.6)
+  const speedKmh = Math.round(Math.abs(physState.speed) * 3.6)
 
   return (
-    <div style={{ width: '100vw', height: '100vh', position: 'relative', background: '#0a0a1a' }}>
+    <div style={{ width: '100vw', height: '100vh', position: 'relative', background: '#0a0a1a', overflow: 'hidden' }}>
       {/* ── 3D Canvas ── */}
       <Canvas
         shadows
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         style={{ position: 'absolute', inset: 0 }}
       >
-        <PerspectiveCamera makeDefault fov={75} near={0.1} far={500} />
+        <PerspectiveCamera makeDefault fov={70} near={0.1} far={500} />
 
-        {/* Lighting */}
-        <ambientLight intensity={0.6} color="#ffffff" />
+        {/* Realistic Lighting */}
+        <ambientLight intensity={0.65} color="#ffffff" />
         <directionalLight
-          position={[20, 40, 10]}
-          intensity={1.2}
+          position={[20, 45, 15]}
+          intensity={1.3}
           castShadow
           shadow-mapSize={[1024, 1024]}
-          shadow-camera-far={150}
-          shadow-camera-left={-80}
-          shadow-camera-right={80}
-          shadow-camera-top={80}
-          shadow-camera-bottom={-80}
-          color="#fff8dc"
+          shadow-camera-far={160}
+          shadow-camera-left={-70}
+          shadow-camera-right={70}
+          shadow-camera-top={70}
+          shadow-camera-bottom={-70}
+          color="#FFF8E7"
         />
-        <hemisphereLight args={['#87CEEB', '#2D4A1E', 0.4]} />
-        <fog attach="fog" args={['#0a0a1a', 80, 200]} />
+        <hemisphereLight args={['#87CEEB', '#1E392A', 0.45]} />
+        <fog attach="fog" args={['#0a0a1a', 75, 200]} />
 
-        {/* Sky */}
-        <Sky sunPosition={[20, 40, 10]} turbidity={4} rayleigh={0.5} />
-        <DreiStars radius={100} depth={30} count={800} factor={4} fade />
+        {/* Sky with stars */}
+        <Sky sunPosition={[20, 45, 15]} turbidity={3.5} rayleigh={0.6} />
+        <DreiStars radius={110} depth={30} count={900} factor={4} fade />
 
-        {/* World */}
+        {/* Environments & Obstacles */}
         <SkatePark />
         <Obstacles />
 
-        {/* Goal marker (mission mode) */}
+        {/* Goal marker during mission */}
         {gameMode === 'mission' && missionPhase === 'playing' && activeMission && (
           <GoalMarker position={activeMission.setup.goalPos} radius={activeMission.setup.goalRadius} />
         )}
 
-        {/* Rolling ball (mission 2) */}
+        {/* Rolling ball in mission 2 */}
         <RollingBall
           position={{ x: 0, y: 0, z: 15 }}
           visible={gameMode === 'mission' && missionPhase === 'playing' && activeMission?.id === 'stop_before_ball'}
         />
 
-        {/* Skater */}
+        {/* Animated Skater Character */}
         <SkaterMesh physState={physState} />
 
-        {/* Camera */}
+        {/* Smooth Follow Camera */}
         <CameraController physState={physState} />
 
-        {/* Physics */}
+        {/* Physics calculation loop */}
         {!paused && (
           <PhysicsController
             inputRef={inputRef}
@@ -1111,19 +1018,19 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
         )}
       </Canvas>
 
-      {/* ── HUD ── */}
+      {/* ── Minimal Gaming HUD ── */}
       <div className="game-hud" style={{ pointerEvents: 'none' }}>
-        {/* Left: Speed + Surface */}
+        {/* Left: Speed & Surface */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, pointerEvents: 'auto' }}>
           <div className="hud-pill" style={{ color: '#43E97B' }}>
             💨 {speedKmh} km/h
           </div>
-          <div className="hud-pill" style={{ color: currentSurface.grip === 'very low' ? '#4FACFE' : 'var(--text)' }}>
+          <div className="hud-pill" style={{ color: currentSurface.grip.includes('low') ? '#4FACFE' : 'var(--text)' }}>
             {surfaceEmoji} {currentSurface.name}
           </div>
         </div>
 
-        {/* Right: mode label + buttons */}
+        {/* Right: Mode & Timer */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end', pointerEvents: 'auto' }}>
           {gameMode === 'mission' && missionPhase === 'playing' && activeMission && (
             <>
@@ -1189,21 +1096,22 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
         </button>
       </div>
 
-      {/* Mobile joystick */}
+      {/* Mobile controls */}
       {isMobile && !showMissionPanel && !showPause && !showDiscovery && missionPhase !== 'briefing' && missionPhase !== 'result' && (
         <MobileControls onInput={handleMobileInput} />
       )}
 
-      {/* Mobile jump button */}
       {isMobile && missionPhase === 'playing' && (
-        <div style={{ position: 'absolute', bottom: 100, right: 20, zIndex: 20 }}>
+        <div style={{ position: 'absolute', bottom: 95, right: 24, zIndex: 25 }}>
           <button
             className="btn btn-secondary"
             style={{
-              width: 64, height: 64, borderRadius: '50%', padding: 0,
-              background: 'rgba(108,99,255,0.7)',
-              border: '2px solid rgba(108,99,255,0.9)',
-              fontSize: '1.3rem',
+              width: 60, height: 60, borderRadius: '50%', padding: 0,
+              background: 'linear-gradient(135deg, #6C63FF, #8B85FF)',
+              boxShadow: '0 4px 15px rgba(108, 99, 255, 0.5)',
+              fontSize: '1.4rem',
+              color: 'white',
+              border: 'none',
             }}
             onTouchStart={() => { inputRef.current.jump = true }}
             onTouchEnd={() => { inputRef.current.jump = false }}
@@ -1213,28 +1121,28 @@ export default function SkatingWorld({ progress, updateProgress, onExit }) {
         </div>
       )}
 
-      {/* Controls hint (first time) */}
+      {/* Keyboard Controls Hint */}
       {!isMobile && (
         <div style={{
           position: 'absolute',
-          bottom: 60,
+          bottom: 56,
           left: '50%',
           transform: 'translateX(-50%)',
-          background: 'rgba(0,0,0,0.5)',
+          background: 'rgba(15, 15, 26, 0.65)',
           backdropFilter: 'blur(8px)',
-          borderRadius: 10,
-          padding: '6px 14px',
-          fontSize: '0.72rem',
-          color: 'rgba(255,255,255,0.5)',
+          borderRadius: 20,
+          padding: '6px 16px',
+          fontSize: '0.75rem',
+          color: 'rgba(255,255,255,0.7)',
           whiteSpace: 'nowrap',
           pointerEvents: 'none',
           zIndex: 5,
         }}>
-          WASD / Arrow keys to skate · Space to jump · P to pause · R to respawn
+          <b>W / ↑</b> Accelerate · <b>A/D / ←/→</b> Steer · <b>S / ↓</b> Brake · <b>Space</b> Jump
         </div>
       )}
 
-      {/* ── OVERLAYS ── */}
+      {/* ── Dialog Overlays ── */}
       {showMissionPanel && (
         <MissionPanel
           missions={SKATING_MISSIONS}
